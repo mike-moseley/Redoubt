@@ -10,7 +10,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mike-moseley/redoubt/internal/accounts"
 	"github.com/mike-moseley/redoubt/internal/accounts/queries"
@@ -18,6 +20,26 @@ import (
 )
 
 var pool *pgxpool.Pool
+
+type testSignupReq struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type testSignupResp struct {
+	Username  string    `json:"username"`
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type testToken struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+type testErr struct {
+	Error string `json:"error"`
+}
 
 func newServer(t *testing.T) http.Handler {
 	t.Helper()
