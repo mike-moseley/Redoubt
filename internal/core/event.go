@@ -11,20 +11,16 @@ type Event interface {
 type TickEvent struct {
 }
 
-func (t TickEvent) IsEvent() {
-}
+func (t TickEvent) IsEvent() {}
 
 type ConnectEvent struct {
 	Session *Session
 }
 
-func (c ConnectEvent) IsEvent() {
-}
+func (c ConnectEvent) IsEvent() {}
 
 type DisconnectEvent struct {
 	SessionID uuid.UUID
 }
 
-func (d DisconnectEvent) IsEvent() {
-
-}
+func (d DisconnectEvent) IsEvent() {}
