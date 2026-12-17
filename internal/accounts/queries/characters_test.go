@@ -12,16 +12,24 @@ import (
 	"github.com/mike-moseley/redoubt/internal/accounts/queries"
 )
 
-func TestOneCharacterPerAccount(t *testing.T) {
+func TestMultipleCharactersPerAccount(t *testing.T) {
 	reset(t)
 	q := queries.New(pool)
 	id := createAccount(t, "mike")
-	_, err := q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: id, Name: "hero"})
+	char1, err := q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: id, Name: "hero"})
 	if err != nil {
 		t.Fatalf("Error creating character: %v", err)
 	}
-	_, err = q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: id, Name: "zero"})
-	expectPgError(t, err, pgerrcode.UniqueViolation, oneCharacterPerAccount)
+	char2, err := q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: id, Name: "zero"})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+	if char1.AccountID != char2.AccountID {
+		t.Fatalf("AccountID mismatch: have %v and %v", char1.AccountID, char2.AccountID)
+	}
+	if char1.ID == char2.ID {
+		t.Fatalf("Characters should have different ID's")
+	}
 }
 
 func TestCharacterNameUnique(t *testing.T) {

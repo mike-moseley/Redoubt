@@ -26,10 +26,6 @@ const (
 	goldNonNegative     = "characters_gold_nonneg"
 	xpNonNegative       = "characters_xp_nonneg"
 	deathsNonNegative   = "characters_deaths_nonneg"
-
-	// Temporary
-	// v1 only: multiple characters per account is a v2 feature
-	oneCharacterPerAccount = "characters_account_id_key"
 )
 
 var nameLengthCases = []struct {
