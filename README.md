@@ -6,7 +6,7 @@ A multiplayer terminal roguelike/city-builder with MUD-like combat, written in G
 
 ## Overview
 
-Two binaries: a headless game server and a terminal client. The server owns all game state authoritatively. Clients send intents, receive field-of-view snapshots, and render them via [Bubble Tea](https://github.com/charmbracelet/bubbletea).
+A headless game server, a terminal client, and an HTTP [accounts service](#accounts-service) (in progress). The server owns all game state authoritatively. Clients send intents, receive field-of-view snapshots, and render them via [Bubble Tea](https://github.com/charmbracelet/bubbletea).
 
 ## Architecture
 
@@ -55,6 +55,7 @@ The client maintains a `StaleMap` — previously seen tiles rendered in a dim co
 cmd/
   server/        # server entry point, game loop, command dispatch
   client/        # client entry point
+  accounts/      # accounts service entry point (HTTP)
 
 internal/
   core/          # shared types: Event interface, Session, EntityID, TileType, ECS Store, components
@@ -65,6 +66,9 @@ internal/
   combat/        # initiative queue, damage resolution, status effect definitions
   city/          # buildings, resources, construction queues, building definitions
   protocol/      # wire types: clientMessage.go, serverMessage.go, chat.go, consts.go
+  accounts/      # HTTP handlers; queries/ = sqlc-generated code
+  authtoken/     # JWT issue/verify, shared between services
+  testdb/        # test-only: Postgres container + migrations
 
 data/
   mobs.toml
@@ -84,6 +88,12 @@ data/
 
 Domain packages (`world`, `entity`, `combat`, `city`) import `core` only — no cross-dependencies between them. All cross-domain interaction happens through the game loop in `cmd/server`.
 
+## Accounts Service
+
+`cmd/accounts` is a separate HTTP service, backed by Postgres, that handles signup and login and issues JWTs. Splitting it out keeps HTTP and password handling away from the game loop. The game server will verify tokens locally with a shared package, so it won't call the accounts service when a player connects. That hookup, characters, and the leaderboard endpoint are still to come.
+
+The handlers are tested through the real router against a real Postgres container. See [docs/api.md](docs/api.md) for the endpoints and how to run it.
+
 ## Database
 
 The accounts service stores accounts, characters, and leaderboard stats in Postgres, with schema managed as goose migrations in `sql/migrations/`. Integrity rules (case-insensitive unique names, length and non-negative checks, one character per account) are enforced by constraints in the database, and a trigger maintains the timestamp used to break XP ties.
@@ -99,5 +109,5 @@ The leaderboard query was profiled with `EXPLAIN ANALYZE` against 500k seeded ch
 - **Entity renderables**: server sends glyph/color/typeID directly — client doesn't maintain entity lookup tables
 - **FOV-only snapshots**: server sends only what each player can see, row-major tile array + entity list
 - **Definition/instance split**: static game data in TOML, dynamic world state in ECS
-- **Two-binary architecture**: server is headless; Bubble Tea runs only on the client
+- **Headless server**: Bubble Tea runs only on the client
 - **JSON wire format**: used for client-server communication to support non-Go clients in the future. A planned learning exercise is to replace this with a custom binary encoding protocol.
