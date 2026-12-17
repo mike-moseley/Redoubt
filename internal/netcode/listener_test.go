@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/mike-moseley/redoubt/internal/core"
-	"github.com/mike-moseley/redoubt/internal/protocol"
 )
 
 func TestHandleConnClose(t *testing.T) {
@@ -39,7 +38,7 @@ func TestSessionRegression(t *testing.T) {
 	event := <-inbound
 	connEvent, ok := event.(core.ConnectEvent)
 	if !ok {
-		t.Fatalf("have %T, want core.ConnectEvent", event)
+		t.Fatalf("have %T, want ClientEvent", event)
 	}
 
 	session := connEvent.Session
@@ -64,7 +63,7 @@ func TestSessionRegression(t *testing.T) {
 		forgedEvent = <-inbound
 	}
 
-	env, ok := forgedEvent.(protocol.ClientEnvelope)
+	env, ok := forgedEvent.(ClientEvent)
 	if !ok {
 		t.Fatalf("have %T, want protocol.ClientEnvelope", forgedEvent)
 	}

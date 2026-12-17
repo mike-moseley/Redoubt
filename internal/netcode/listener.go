@@ -62,8 +62,7 @@ func handleConn(conn net.Conn, inbound chan core.Event) {
 			log.Printf("Connection error in listener.go: %v\n", err)
 			return
 		}
-		clientEnv.Session = &session
-		inbound <- clientEnv
+		inbound <- ClientEvent{Session: &session, ClientEnvelope: clientEnv}
 	}
 }
 

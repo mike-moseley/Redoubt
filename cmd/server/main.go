@@ -86,7 +86,7 @@ func gameloop(store core.Store, localMap world.LocalMap, inbound chan core.Event
 			delete(store.Renderable, eid)
 			delete(store.WorldPosition, eid)
 
-		case protocol.ClientEnvelope:
+		case netcode.ClientEvent:
 			switch e.Type {
 			case protocol.TypeMove:
 				var move protocol.MoveMessage
