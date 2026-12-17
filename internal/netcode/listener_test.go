@@ -38,7 +38,7 @@ func TestSessionRegression(t *testing.T) {
 	event := <-inbound
 	connEvent, ok := event.(core.ConnectEvent)
 	if !ok {
-		t.Fatalf("have %T, want ClientEvent", event)
+		t.Fatalf("have %T, want core.ConnectEvent", event)
 	}
 
 	session := connEvent.Session
@@ -65,7 +65,7 @@ func TestSessionRegression(t *testing.T) {
 
 	env, ok := forgedEvent.(ClientEvent)
 	if !ok {
-		t.Fatalf("have %T, want protocol.ClientEnvelope", forgedEvent)
+		t.Fatalf("have %T, want ClientEvent", forgedEvent)
 	}
 	if env.Session != session {
 		t.Fatalf("Session mismatch: have %p, want %p", env.Session, session)
