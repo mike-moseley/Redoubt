@@ -4,6 +4,12 @@
 
 A multiplayer terminal roguelike/city-builder with MUD-like combat, written in Go.
 
+## Backend Highlights
+
+- **[Accounts API](docs/api.md)**: an HTTP service for signup and login with bcrypt and JWTs. Username rules are database constraints that the handlers map to HTTP errors, so there's no race between checking a name and inserting it.
+- **[Leaderboard query: 241 ms to 0.08 ms](docs/database.md#leaderboard-performance-00005--00007)**: profiled with `EXPLAIN ANALYZE` on 500k seeded characters, then fixed with a view change and an index in leaderboard order.
+- **[Tests against real Postgres](docs/database.md#testing)**: queries and account handlers run against a `postgres:18` container, locally and in CI, instead of mocks.
+
 ## Overview
 
 A headless game server, a terminal client, and an HTTP [accounts service](#accounts-service) (in progress). The server owns all game state authoritatively. Clients send intents, receive field-of-view snapshots, and render them via [Bubble Tea](https://github.com/charmbracelet/bubbletea).
