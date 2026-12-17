@@ -13,13 +13,13 @@ import (
 
 func handleConn(conn net.Conn, inbound chan core.Event) {
 	decoder := json.NewDecoder(conn)
-	var clientEnv protocol.ClientEnvelope
-	err := decoder.Decode(&clientEnv)
+	var connectEnv protocol.ClientEnvelope
+	err := decoder.Decode(&connectEnv)
 	if err != nil {
 		log.Printf("Error decoding connect message: %v", err)
 	}
 	var connectMsg protocol.ConnectMessage
-	err = json.Unmarshal(clientEnv.Payload, &connectMsg)
+	err = json.Unmarshal(connectEnv.Payload, &connectMsg)
 	if err != nil {
 		log.Printf("Error unmarshaling connect message: %v", err)
 	}
@@ -49,6 +49,7 @@ func handleConn(conn net.Conn, inbound chan core.Event) {
 		}
 	}()
 	for {
+		var clientEnv protocol.ClientEnvelope
 		err := decoder.Decode(&clientEnv)
 		if err == io.EOF {
 			inbound <- core.DisconnectEvent{SessionID: session.ID}
@@ -59,6 +60,7 @@ func handleConn(conn net.Conn, inbound chan core.Event) {
 			log.Printf("Connection error in listener.go: %v\n", err)
 			return
 		}
+		clientEnv.Session = &session
 		inbound <- clientEnv
 	}
 }
