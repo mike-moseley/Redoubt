@@ -136,7 +136,7 @@ RETURNING level;
 - **Known v1 gaps.** A retried push is applied twice (the fix is deduplicating
   by push ID). The game server can't check a balance before a purchase, so the
   constraint is the only guard (the fix is putting starting stats into the
-  login JWT's claims).
+  short-lived join ticket a client gets just before connecting).
 
 ## Testing
 

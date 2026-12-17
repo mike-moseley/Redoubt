@@ -20,9 +20,10 @@ A headless game server, a terminal client, and an HTTP [accounts service](#accou
 
 Runs a tick-based simulation at ~6.7 ticks per second (150ms intervals). Each tick:
 
-1. Drains all player commands queued since the last tick (one command per player per tick)
-2. Resolves commands and advances time-driven systems (combat, construction, NPC movement)
-3. Computes each player's field of view and sends a snapshot to their client
+1. Applies each player's pending move (one per player per tick; a newer move replaces an older one)
+2. Computes each player's field of view and sends a snapshot to their client
+
+Chat is broadcast as it arrives instead of waiting for a tick. Combat, construction and NPC movement are planned and will run as steps of the same tick.
 
 Concurrency is handled via channels — a single game loop goroutine owns all world state. Connected clients each run in their own goroutine and communicate with the game loop through a shared inbound channel. The game loop writes responses to per-session outbound channels. No mutexes needed — only the game loop goroutine ever touches the ECS store.
 
@@ -40,11 +41,11 @@ On connect, the client immediately sends a `ConnectMessage` with the player name
 
 World state is managed via ECS. Entities are `uint64` IDs. Components are plain data structs. The `Store` in `internal/core` holds one `map[EntityID]ComponentType` per component type — fixed named fields, not dynamic. Systems iterate component maps directly; querying entities with multiple components uses a generic iterator function `Query[A, B](mapA, mapB)` that iterates the smaller map and checks the larger.
 
-Initial components: `Position` (int32 x/y), `Renderable` (rune, color string, type ID), `Name` (string).
+Components so far: `Position` (int8 x/y, stored separately as local and world position), `Renderable` (rune, color string, ID), `Name` (string).
 
-### Data
+### Data (planned)
 
-Entity types (mobs, buildings, items) are data-driven and loaded from TOML files at server startup. Each entity type has a **definition** (static, loaded once, shared) and **instances** (dynamic ECS components, mutate during play). Definitions live in `data/`. A shared TOML loader utility in `core` handles file decoding; each domain package owns its own definition types.
+Entity types (mobs, buildings, items) will be data-driven and loaded from TOML files at server startup. Each entity type will have a **definition** (static, loaded once, shared) and **instances** (dynamic ECS components, mutate during play). Definitions will live in `data/`, with a shared TOML loader in `core` and the definition types owned by each domain package.
 
 ### FOV Snapshots
 
@@ -68,35 +69,34 @@ internal/
   netcode/       # TCP listener, per-connection goroutines, ConnectMessage handshake
   bubble/        # Bubble Tea model (bubble.go), key handlers (input.go), renderer (render.go), helpers (helpers.go), constants (consts.go)
   world/         # grid, tiles, FOV calculation
-  entity/        # mob/NPC definitions and TOML loader
-  combat/        # initiative queue, damage resolution, status effect definitions
-  city/          # buildings, resources, construction queues, building definitions
   protocol/      # wire types: clientMessage.go, serverMessage.go, chat.go, consts.go
   accounts/      # HTTP handlers; queries/ = sqlc-generated code
   authtoken/     # JWT issue/verify, shared between services
   testdb/        # test-only: Postgres container + migrations
 
-data/
-  mobs.toml
-  buildings.toml
-  items.toml
+sql/
+  migrations/    # goose migrations
+  queries/       # sqlc query sources
+  scripts/       # dev scripts (leaderboard seed)
 ```
+
+Planned: `internal/entity`, `internal/combat`, `internal/city`, and TOML definitions in `data/`.
 
 ### Import Graph
 
-`core` imports nothing internal. All other packages import `core`. Additional dependencies:
+`core` imports nothing internal. The game packages build on it:
 
 - `protocol` → `core` (needs Session, Position, TileType, RenderableEntity)
 - `netcode` → `core`, `protocol`
 - `bubble` → `protocol`, `core`
-- `cmd/server` → everything
+- `cmd/server` → `core`, `netcode`, `protocol`, `world`
 - `cmd/client` → `bubble`, `protocol`, `core`
 
-Domain packages (`world`, `entity`, `combat`, `city`) import `core` only — no cross-dependencies between them. All cross-domain interaction happens through the game loop in `cmd/server`.
+Domain packages (`world`, and later `entity`, `combat`, `city`) import `core` only — no cross-dependencies between them. All cross-domain interaction happens through the game loop in `cmd/server`.
 
 ## Accounts Service
 
-`cmd/accounts` is a separate HTTP service, backed by Postgres, that handles signup and login and issues JWTs. Splitting it out keeps HTTP and password handling away from the game loop. The game server will verify tokens locally with a shared package, so it won't call the accounts service when a player connects. That hookup, characters, and the leaderboard endpoint are still to come.
+`cmd/accounts` is a separate HTTP service, backed by Postgres, that handles signup and login and issues JWTs. Splitting it out keeps HTTP and password handling away from the game loop. To join the game, a client will exchange its login token for a short-lived join ticket naming one of its characters. The game server will verify that ticket locally with a shared package, so it won't need the accounts database or a call to the accounts service when a player connects. That hookup, characters, and the leaderboard endpoint are still to come.
 
 The handlers are tested through the real router against a real Postgres container. See [docs/api.md](docs/api.md) for the endpoints and how to run it.
 
@@ -114,6 +114,6 @@ The leaderboard query was profiled with `EXPLAIN ANALYZE` against 500k seeded ch
 - **Tile type enums**: server sends type IDs; client resolves glyphs and colors locally
 - **Entity renderables**: server sends glyph/color/typeID directly — client doesn't maintain entity lookup tables
 - **FOV-only snapshots**: server sends only what each player can see, row-major tile array + entity list
-- **Definition/instance split**: static game data in TOML, dynamic world state in ECS
+- **Definition/instance split** (planned): static game data in TOML, dynamic world state in ECS
 - **Headless server**: Bubble Tea runs only on the client
 - **JSON wire format**: used for client-server communication to support non-Go clients in the future. A planned learning exercise is to replace this with a custom binary encoding protocol.

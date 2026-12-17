@@ -1,11 +1,11 @@
 # Accounts API
 
 `cmd/accounts` is the HTTP service that owns player accounts. It creates
-accounts, checks passwords, and issues the JWTs that the game server will use
-to identify players. Its data lives in Postgres: see [database.md](database.md).
+accounts, checks passwords, and issues the JWTs that identify players. Its data
+lives in Postgres: see [database.md](database.md).
 
 **Status.** Signup, login and the health checks are implemented. Characters,
-the leaderboard endpoint, and token checks in the game server are not built yet.
+the leaderboard endpoint, and the game server's auth check are not built yet.
 
 ## Running it
 
@@ -90,9 +90,13 @@ username exists.
 
 The token is an HS256 JWT, valid for 24 hours, carrying `account_id`,
 `username` and `exp`. `expires_at` is the token's own `exp`, so the two can't
-disagree. `internal/authtoken` issues and verifies tokens. The game server will
-use the same package and the same `JWT_SECRET` to verify them locally, so a
-connecting player won't need a call back to this service.
+disagree. `internal/authtoken` issues and verifies tokens.
+
+The game server won't accept this token directly. **Planned:** a client will
+exchange it here for a join ticket, a JWT valid for about 60 seconds that names
+one character, after this service checks that the account owns it. The game
+server will verify the ticket locally with the same package and `JWT_SECRET`,
+so it needs neither the accounts database nor a call back to this service.
 
 ## Health checks
 
