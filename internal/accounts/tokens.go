@@ -35,6 +35,10 @@ func (s *Server) handleCreateToken(w http.ResponseWriter, req *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if !isUsernameValidChars(body.Username) {
+		writeError(w, http.StatusUnauthorized, "incorrect username or password")
+		return
+	}
 	account, err := s.q.GetAccountByUsername(req.Context(), body.Username)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

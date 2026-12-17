@@ -39,6 +39,10 @@ func (s *Server) handleSignup(w http.ResponseWriter, req *http.Request) {
 		writeError(w, http.StatusBadRequest, "password must be between 8 and 72 characters")
 		return
 	}
+	if !isUsernameValidChars(body.Username) {
+		writeError(w, http.StatusBadRequest, "username contains invalid characters")
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
 	if err != nil {
 		log.Printf("error hashing password: %v", err)

@@ -47,6 +47,9 @@ func TestSignupBadRequests(t *testing.T) {
 		{name: "username 21 chars", input: `{"username":"` + strings.Repeat("a", 21) + `", "password":"password"}`, wantErr: "username must be between 1 and 20 characters with no leading or trailing spaces"},
 		{name: "username leading space", input: `{"username":" mike", "password":"password"}`, wantErr: "username must be between 1 and 20 characters with no leading or trailing spaces"},
 		{name: "username trailing space", input: `{"username":"mike ", "password":"password"}`, wantErr: "username must be between 1 and 20 characters with no leading or trailing spaces"},
+		{name: "username zero-width space", input: `{"username": "mi\u200bke", "password": "password"}`, wantErr: "username contains invalid characters"},
+		{name: "username null char", input: `{"username": "mi\u0000ke", "password": "password"}`, wantErr: "username contains invalid characters"},
+		{name: "username newline char", input: `{"username": "mi\nke", "password": "password"}`, wantErr: "username contains invalid characters"},
 	}
 
 	for _, tc := range tests {
