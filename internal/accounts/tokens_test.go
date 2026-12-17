@@ -59,15 +59,15 @@ func TestCreateTokenBadAuths(t *testing.T) {
 }
 
 func TestCreateTokenBadRequests(t *testing.T) {
-	badRequests := []struct {
+	tests := []struct {
 		name  string
 		input string
 	}{
-		{name: "extraField", input: `{"username":"mike", "password":"password", "extra":1}`},
-		{name: "malformedJSON", input: `{"username":"mike", "password":"password}`},
+		{name: "extra field", input: `{"username":"mike", "password":"password", "extra":1}`},
+		{name: "malformed JSON", input: `{"username":"mike", "password":"password}`},
 	}
 
-	for _, tc := range badRequests {
+	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// No need for reset(); these should fail before hitting db
 			r := strings.NewReader(tc.input)
