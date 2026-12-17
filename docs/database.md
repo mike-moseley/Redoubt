@@ -150,8 +150,10 @@ the keyset cursor. A mock would test none of it.
 go test ./internal/accounts/queries -v   # needs a running Docker daemon
 ```
 
-**Harness** (`main_test.go`). `TestMain` starts one container for the
-package, applies the goose migrations, and shares a `pgxpool`. Every test
+**Harness** (`internal/testdb`). `testdb.Start` starts a container, applies
+the goose migrations, and returns a `pgxpool`. Each package that needs Postgres
+calls it once from `TestMain` and shares the pool between its tests; the
+[HTTP handler tests](api.md#testing) use it too. Every test
 starts with `reset(t)` (`TRUNCATE accounts CASCADE`), so the tests don't
 depend on each other. They don't call `t.Parallel()`, because they share one
 database. Failures that should be rejected are checked by SQLSTATE code
