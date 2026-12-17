@@ -13,11 +13,8 @@ type MoveMessage struct {
 type ClientEnvelope struct {
 	Type    string
 	Payload json.RawMessage
-	Session *core.Session
 }
 
 type ConnectMessage struct {
 	Name string
 }
-
-func (c ClientEnvelope) IsEvent() {}
