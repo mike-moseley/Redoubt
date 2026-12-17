@@ -55,9 +55,11 @@ curl localhost:8080/accounts -d '{"username":"mike","password":"password"}'
 | 400 Bad Request | `invalid request body` | Malformed JSON, an unknown field, or a body over 4 KiB |
 | 400 Bad Request | `password must be between 8 and 72 characters` | Length is counted in bytes. 72 is bcrypt's input limit |
 | 400 Bad Request | `username must be between 1 and 20 characters with no leading or trailing spaces` | |
+| 400 Bad Request | `username contains invalid characters` | Control characters, zero-width characters, and any space other than the normal one. Letters in any language are allowed |
 | 409 Conflict | `username taken` | Usernames are unique regardless of case: `Mike` conflicts with `mike` |
 
-The username rules are database constraints, not handler checks. The handler
+The handler checks the username's characters before it hashes the password or
+runs a query. The other username rules are database constraints: the handler
 inserts the row and maps the violated constraint's name to a response. There is
 no "is this name free?" query first, so two simultaneous signups can't both
 pass a check and then collide.
@@ -83,9 +85,9 @@ curl localhost:8080/tokens -d '{"username":"mike","password":"password"}'
 | Status | `error` | When |
 |---|---|---|
 | 400 Bad Request | `invalid request body` | Same rules as signup |
-| 401 Unauthorized | `incorrect username or password` | Unknown username **or** wrong password |
+| 401 Unauthorized | `incorrect username or password` | Unknown username, wrong password, or a username signup would reject for its characters |
 
-Both 401 cases return the same response, so its contents don't reveal whether a
+Every 401 case returns the same response, so its contents don't reveal whether a
 username exists.
 
 The token is an HS256 JWT, valid for 24 hours, carrying `account_id`,
@@ -125,6 +127,6 @@ The account and token tests send requests through the real router to a real
 
 | Area | What's checked |
 |---|---|
-| Signup | Response fields. Duplicate usernames, exact and in a different case. Bad bodies, password lengths 7 and 73, and username rules, each matched by status code **and** message, so a case can't pass because a different check rejected it |
-| Login | Round trip: the returned token verifies, names the right account, and expires at `expires_at`. Wrong password and unknown user give the same 401 Unauthorized. Bad bodies |
+| Signup | Response fields. Duplicate usernames, exact and in a different case. Bad bodies, password lengths 7 and 73, and username rules (including null, newline and zero-width characters), each matched by status code **and** message, so a case can't pass because a different check rejected it |
+| Login | Round trip: the returned token verifies, names the right account, and expires at `expires_at`. Wrong password, unknown user and a null in the username give the same 401 Unauthorized. Bad bodies |
 | Health | `/readyz` with the database up and down, using a stub in place of the connection pool |
