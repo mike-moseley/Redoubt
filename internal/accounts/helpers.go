@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"unicode"
 )
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -23,4 +24,13 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func isUsernameValidChars(username string) bool {
+	for _, r := range username {
+		if !(unicode.IsPrint(r)) {
+			return false
+		}
+	}
+	return true
 }

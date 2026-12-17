@@ -46,6 +46,10 @@ func TestCreateTokenBadAuths(t *testing.T) {
 			Username: "notMike",
 			Password: "right!",
 		}},
+		{name: "null username", request: testSignupReq{
+			Username: "mi\x00ke",
+			Password: "password",
+		}},
 	}
 
 	for _, tc := range tests {
