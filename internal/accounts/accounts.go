@@ -56,7 +56,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, req *http.Request) {
 				writeError(w, http.StatusConflict, "username taken")
 				return
 			case "accounts_username_length":
-				writeError(w, http.StatusBadRequest, "username must be 1–20 characters with no leading or trailing spaces")
+				writeError(w, http.StatusBadRequest, "username must be between 1 and 20 characters with no leading or trailing spaces")
 				return
 			}
 		}
