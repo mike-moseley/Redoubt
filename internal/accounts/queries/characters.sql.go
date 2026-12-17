@@ -69,12 +69,17 @@ func (q *Queries) CreateCharacter(ctx context.Context, arg CreateCharacterParams
 	return i, err
 }
 
-const getCharacterByAccount = `-- name: GetCharacterByAccount :one
-SELECT id, account_id, name, xp, gold, deaths, created_at, xp_updated_at, level FROM characters WHERE account_id = $1
+const getCharacterForAccount = `-- name: GetCharacterForAccount :one
+SELECT id, account_id, name, xp, gold, deaths, created_at, xp_updated_at, level FROM characters WHERE id = $1 AND account_id = $2
 `
 
-func (q *Queries) GetCharacterByAccount(ctx context.Context, accountID uuid.UUID) (Character, error) {
-	row := q.db.QueryRow(ctx, getCharacterByAccount, accountID)
+type GetCharacterForAccountParams struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+}
+
+func (q *Queries) GetCharacterForAccount(ctx context.Context, arg GetCharacterForAccountParams) (Character, error) {
+	row := q.db.QueryRow(ctx, getCharacterForAccount, arg.ID, arg.AccountID)
 	var i Character
 	err := row.Scan(
 		&i.ID,
@@ -88,4 +93,38 @@ func (q *Queries) GetCharacterByAccount(ctx context.Context, accountID uuid.UUID
 		&i.Level,
 	)
 	return i, err
+}
+
+const listCharactersByAccount = `-- name: ListCharactersByAccount :many
+SELECT id, account_id, name, xp, gold, deaths, created_at, xp_updated_at, level FROM characters WHERE account_id = $1 ORDER BY created_at
+`
+
+func (q *Queries) ListCharactersByAccount(ctx context.Context, accountID uuid.UUID) ([]Character, error) {
+	rows, err := q.db.Query(ctx, listCharactersByAccount, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Character
+	for rows.Next() {
+		var i Character
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.Name,
+			&i.Xp,
+			&i.Gold,
+			&i.Deaths,
+			&i.CreatedAt,
+			&i.XpUpdatedAt,
+			&i.Level,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

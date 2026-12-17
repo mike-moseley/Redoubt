@@ -170,9 +170,9 @@ func TestApplyStatsAddsDeltas(t *testing.T) {
 		t.Fatalf("Error applying stats: %v", err)
 	}
 
-	ch1, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch1, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	if (ch1.Xp != wantXp) || (ch1.Gold != wantGold) || (ch1.Deaths != wantDeaths) {
@@ -201,9 +201,9 @@ func TestApplyStatsGoldOverdraft(t *testing.T) {
 		t.Fatalf("Error applying stats: %v", err)
 	}
 
-	ch1, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch1, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	_, err = q.ApplyStats(ctx, queries.ApplyStatsParams{
@@ -214,9 +214,9 @@ func TestApplyStatsGoldOverdraft(t *testing.T) {
 	})
 	expectPgError(t, err, pgerrcode.CheckViolation, goldNonNegative)
 
-	ch2, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch2, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	if ch1 != ch2 {
@@ -245,9 +245,9 @@ func TestApplyStatsXpUpdatedAt(t *testing.T) {
 		t.Fatalf("Error applying stats: %v", err)
 	}
 
-	ch1, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch1, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	_, err = q.ApplyStats(ctx, queries.ApplyStatsParams{
@@ -260,9 +260,9 @@ func TestApplyStatsXpUpdatedAt(t *testing.T) {
 		t.Fatalf("Error applying stats: %v", err)
 	}
 
-	ch2, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch2, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	if !ch1.XpUpdatedAt.Equal(ch.XpUpdatedAt) {
