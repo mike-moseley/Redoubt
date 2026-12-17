@@ -114,3 +114,20 @@ func TestMain(m *testing.M) {
 	os.Setenv("JWT_SECRET", "testing_secret")
 	os.Exit(run(m))
 }
+
+func checkError(t *testing.T, rec *httptest.ResponseRecorder, expectedCode int, expectedErrMsg string) {
+	t.Helper()
+	var haveErr testErr
+
+	if rec.Code != expectedCode {
+		t.Fatalf("Mismatched status code: have %v, want %v", rec.Code, expectedCode)
+	}
+
+	err := json.Unmarshal(rec.Body.Bytes(), &haveErr)
+	if err != nil {
+		t.Fatalf("error unmarshaling JSON: %v", err)
+	}
+	if haveErr.Error != expectedErrMsg {
+		t.Fatalf("Mismatched error message: have %v, want %v", haveErr.Error, expectedErrMsg)
+	}
+}

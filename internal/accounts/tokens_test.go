@@ -53,20 +53,7 @@ func TestCreateTokenBadAuths(t *testing.T) {
 			reset(t)
 			signup(t)
 			tokenRec := doJSON(t, http.MethodPost, "/tokens", tc.request)
-			if tokenRec.Code != http.StatusUnauthorized {
-				t.Fatalf("Mismatched http response: have %v, want %v", tokenRec.Code, http.StatusUnauthorized)
-			}
-			expectedErr := testErr{
-				Error: "incorrect username or password",
-			}
-			var haveErr testErr
-			err := json.Unmarshal(tokenRec.Body.Bytes(), &haveErr)
-			if err != nil {
-				t.Fatalf("error unmarshaling JSON: %v", err)
-			}
-			if haveErr != expectedErr {
-				t.Fatalf("Mismatched error message: have %v, want %v", haveErr, expectedErr)
-			}
+			checkError(t, tokenRec, http.StatusUnauthorized, "incorrect username or password")
 		})
 	}
 }
