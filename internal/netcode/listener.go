@@ -12,6 +12,8 @@ import (
 )
 
 func handleConn(conn net.Conn, inbound chan core.Event) {
+	defer conn.Close()
+
 	decoder := json.NewDecoder(conn)
 	var connectEnv protocol.ClientEnvelope
 	err := decoder.Decode(&connectEnv)
