@@ -12,16 +12,24 @@ import (
 	"github.com/mike-moseley/redoubt/internal/accounts/queries"
 )
 
-func TestOneCharacterPerAccount(t *testing.T) {
+func TestMultipleCharactersPerAccount(t *testing.T) {
 	reset(t)
 	q := queries.New(pool)
 	id := createAccount(t, "mike")
-	_, err := q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: id, Name: "hero"})
+	char1, err := q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: id, Name: "hero"})
 	if err != nil {
 		t.Fatalf("Error creating character: %v", err)
 	}
-	_, err = q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: id, Name: "zero"})
-	expectPgError(t, err, pgerrcode.UniqueViolation, oneCharacterPerAccount)
+	char2, err := q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: id, Name: "zero"})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+	if char1.AccountID != char2.AccountID {
+		t.Fatalf("AccountID mismatch: have %v and %v", char1.AccountID, char2.AccountID)
+	}
+	if char1.ID == char2.ID {
+		t.Fatalf("Characters should have different ID's")
+	}
 }
 
 func TestCharacterNameUnique(t *testing.T) {
@@ -57,12 +65,87 @@ func TestCreateCharacterNameLength(t *testing.T) {
 	}
 }
 
+func TestCharacterOwnership(t *testing.T) {
+	reset(t)
+	ctx := t.Context()
+	q := queries.New(pool)
+	mike := createAccount(t, "mike")
+	dave := createAccount(t, "dave")
+	character, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: mike, Name: "taargus"})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+	_, err = q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{
+		ID:        character.ID,
+		AccountID: dave,
+	})
+	if !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("have %v, want %v", err, pgx.ErrNoRows)
+	}
+	_, err = q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{
+		ID:        character.ID,
+		AccountID: mike,
+	})
+	if err != nil {
+		t.Fatalf("Error getting character: %v", err)
+	}
+}
+
+func TestListCharactersByAccount(t *testing.T) {
+	reset(t)
+	ctx := t.Context()
+	q := queries.New(pool)
+	act1 := createAccount(t, "alice")
+	act2 := createAccount(t, "bob")
+	char1act1, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{
+		AccountID: act1,
+		Name:      "derg",
+	})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+
+	char2act1, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{
+		AccountID: act1,
+		Name:      "derger",
+	})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+
+	_, err = q.CreateCharacter(ctx, queries.CreateCharacterParams{
+		AccountID: act2,
+		Name:      "zoink",
+	})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+
+	charList, err := q.ListCharactersByAccount(ctx, act1)
+	if err != nil {
+		t.Fatalf("Error getting character list: %v", err)
+	}
+	if len(charList) != 2 {
+		t.Fatalf("charList incorrect length: have %d, want 2", len(charList))
+	}
+	if charList[0] != char1act1 {
+		t.Fatalf("Character list mismatch: have %v, want %v", charList[0], char1act1)
+	}
+	if charList[1] != char2act1 {
+		t.Fatalf("Character list mismatch: have %v, want %v", charList[1], char2act1)
+	}
+}
+
 func TestAccountDeleteCascades(t *testing.T) {
 	reset(t)
 	ctx := t.Context()
 	q := queries.New(pool)
 	id := createAccount(t, "mike")
-	ch, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero"})
+	_, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero"})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+	_, err = q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero2"})
 	if err != nil {
 		t.Fatalf("Error creating character: %v", err)
 	}
@@ -71,7 +154,7 @@ func TestAccountDeleteCascades(t *testing.T) {
 		t.Fatalf("Error deleting account: %v", err)
 	}
 	var n int
-	err = pool.QueryRow(ctx, "SELECT count(*) FROM characters WHERE id = $1", ch.ID).Scan(&n)
+	err = pool.QueryRow(ctx, "SELECT count(*) FROM characters WHERE account_id = $1", id).Scan(&n)
 	if err != nil {
 		t.Fatalf("Error querying row in characters: %v", err)
 	}
@@ -162,9 +245,9 @@ func TestApplyStatsAddsDeltas(t *testing.T) {
 		t.Fatalf("Error applying stats: %v", err)
 	}
 
-	ch1, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch1, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	if (ch1.Xp != wantXp) || (ch1.Gold != wantGold) || (ch1.Deaths != wantDeaths) {
@@ -193,9 +276,9 @@ func TestApplyStatsGoldOverdraft(t *testing.T) {
 		t.Fatalf("Error applying stats: %v", err)
 	}
 
-	ch1, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch1, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	_, err = q.ApplyStats(ctx, queries.ApplyStatsParams{
@@ -206,9 +289,9 @@ func TestApplyStatsGoldOverdraft(t *testing.T) {
 	})
 	expectPgError(t, err, pgerrcode.CheckViolation, goldNonNegative)
 
-	ch2, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch2, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	if ch1 != ch2 {
@@ -237,9 +320,9 @@ func TestApplyStatsXpUpdatedAt(t *testing.T) {
 		t.Fatalf("Error applying stats: %v", err)
 	}
 
-	ch1, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch1, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	_, err = q.ApplyStats(ctx, queries.ApplyStatsParams{
@@ -252,9 +335,9 @@ func TestApplyStatsXpUpdatedAt(t *testing.T) {
 		t.Fatalf("Error applying stats: %v", err)
 	}
 
-	ch2, err := q.GetCharacterByAccount(ctx, ch.AccountID)
+	ch2, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: ch.ID, AccountID: ch.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character by account: %v", err)
+		t.Fatalf("Error getting character: %v", err)
 	}
 
 	if !ch1.XpUpdatedAt.Equal(ch.XpUpdatedAt) {

@@ -30,9 +30,9 @@ func createCharacterWithXP(t *testing.T, accountID uuid.UUID, name string, xp in
 	if err != nil {
 		t.Fatalf("Error applying stats for %q: %v", name, err)
 	}
-	updatedCharacter, err := q.GetCharacterByAccount(ctx, accountID)
+	updatedCharacter, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: character.ID, AccountID: character.AccountID})
 	if err != nil {
-		t.Fatalf("Error getting character %q by account: %v", name, err)
+		t.Fatalf("Error getting character %q: %v", name, err)
 	}
 
 	return updatedCharacter

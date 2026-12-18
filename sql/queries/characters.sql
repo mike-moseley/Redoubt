@@ -5,8 +5,11 @@ VALUES (
 	$2
 ) RETURNING *;
 
--- name: GetCharacterByAccount :one
-SELECT * FROM characters WHERE account_id = @account_id;
+-- name: GetCharacterForAccount :one
+SELECT * FROM characters WHERE id = @id AND account_id = @account_id;
+
+-- name: ListCharactersByAccount :many
+SELECT * FROM characters WHERE account_id = @account_id ORDER BY created_at, id;
 
 -- name: ApplyStats :one
 UPDATE characters
