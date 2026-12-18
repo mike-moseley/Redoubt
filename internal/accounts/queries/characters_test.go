@@ -65,12 +65,87 @@ func TestCreateCharacterNameLength(t *testing.T) {
 	}
 }
 
+func TestCharacterOwnership(t *testing.T) {
+	reset(t)
+	ctx := t.Context()
+	q := queries.New(pool)
+	mike := createAccount(t, "mike")
+	dave := createAccount(t, "dave")
+	character, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: mike, Name: "taargus"})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+	_, err = q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{
+		ID:        character.ID,
+		AccountID: dave,
+	})
+	if !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("have %v, want %v", err, pgx.ErrNoRows)
+	}
+	_, err = q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{
+		ID:        character.ID,
+		AccountID: mike,
+	})
+	if err != nil {
+		t.Fatalf("Error getting character: %v", err)
+	}
+}
+
+func TestListCharactersByAccount(t *testing.T) {
+	reset(t)
+	ctx := t.Context()
+	q := queries.New(pool)
+	act1 := createAccount(t, "alice")
+	act2 := createAccount(t, "bob")
+	char1act1, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{
+		AccountID: act1,
+		Name:      "derg",
+	})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+
+	char2act1, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{
+		AccountID: act1,
+		Name:      "derger",
+	})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+
+	_, err = q.CreateCharacter(ctx, queries.CreateCharacterParams{
+		AccountID: act2,
+		Name:      "zoink",
+	})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+
+	charList, err := q.ListCharactersByAccount(ctx, act1)
+	if err != nil {
+		t.Fatalf("Error getting character list: %v", err)
+	}
+	if len(charList) != 2 {
+		t.Fatalf("charList incorrect length: have %d, want 2", len(charList))
+	}
+	if charList[0] != char1act1 {
+		t.Fatalf("Character list mismatch: have %v, want %v", charList[0], char1act1)
+	}
+	if charList[1] != char2act1 {
+		t.Fatalf("Character list mismatch: have %v, want %v", charList[1], char2act1)
+	}
+}
+
 func TestAccountDeleteCascades(t *testing.T) {
 	reset(t)
 	ctx := t.Context()
 	q := queries.New(pool)
 	id := createAccount(t, "mike")
-	ch, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero"})
+	_, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero"})
+	if err != nil {
+		t.Fatalf("Error creating character: %v", err)
+	}
+	_, err = q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero2"})
 	if err != nil {
 		t.Fatalf("Error creating character: %v", err)
 	}
@@ -79,7 +154,7 @@ func TestAccountDeleteCascades(t *testing.T) {
 		t.Fatalf("Error deleting account: %v", err)
 	}
 	var n int
-	err = pool.QueryRow(ctx, "SELECT count(*) FROM characters WHERE id = $1", ch.ID).Scan(&n)
+	err = pool.QueryRow(ctx, "SELECT count(*) FROM characters WHERE account_id = $1", id).Scan(&n)
 	if err != nil {
 		t.Fatalf("Error querying row in characters: %v", err)
 	}
