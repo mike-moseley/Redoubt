@@ -1,7 +1,7 @@
 # Database
 
 Postgres backs the accounts service (`cmd/accounts`, in progress): player
-accounts, their character, and the stats that feed the leaderboard. The game server never
+accounts, their characters, and the stats that feed the leaderboard. The game server never
 talks to Postgres directly. Schema changes are [goose](https://github.com/pressly/goose)
 migrations in `sql/migrations/`. Queries live in `sql/queries/` and are compiled
 to typed Go by [sqlc](https://sqlc.dev) into `internal/accounts/queries`.
@@ -12,7 +12,7 @@ to typed Go by [sqlc](https://sqlc.dev) into `internal/accounts/queries`.
 accounts                         characters
 --------                         ----------
 id             uuid PK           id             uuid PK
-username       text              account_id     uuid UNIQUE -> accounts.id (ON DELETE CASCADE)
+username       text              account_id     uuid -> accounts.id (ON DELETE CASCADE), indexed
 password_hash  text              name           text
 created_at     timestamptz       level          int  (generated from xp)
                                  xp             bigint
@@ -22,10 +22,10 @@ created_at     timestamptz       level          int  (generated from xp)
                                  created_at     timestamptz
 ```
 
-- **One character per account (v1).** Enforced by `UNIQUE (account_id)` rather
-  than by application code.
+- **An account can have any number of characters.** 00002 limited it to one
+  with `UNIQUE (account_id)`; 00009 removed that (see below).
 - **UUID keys** (`gen_random_uuid()`).
-- **Deleting an account deletes its character** (`ON DELETE CASCADE`).
+- **Deleting an account deletes its characters** (`ON DELETE CASCADE`).
 
 ## Constraints (00001, 00003)
 
@@ -109,6 +109,38 @@ Details:
   is lost. A hand-tuned per-level table would need a trigger instead, because
   a generated column can't read other tables.
 
+## Multiple characters per account (00009)
+
+`UNIQUE (account_id)` was a quick-start choice for v1. 00009 drops it rather
+than replacing it with another rule. A limit such as "N living characters" is a
+product rule, so it belongs in service code once it's wanted, not in a
+constraint.
+
+```sql
+-- +goose Up
+ALTER TABLE characters DROP CONSTRAINT characters_account_id_key;
+CREATE INDEX characters_account_id_idx ON characters (account_id);
+```
+
+- **Why the new index.** The unique constraint was backed by an index, so
+  dropping it dropped the index too. Postgres doesn't index the referencing side
+  of a foreign key on its own. Without this one, listing an account's characters
+  and `ON DELETE CASCADE` would both scan the whole table.
+- **The Down migration can fail, on purpose.** Restoring `UNIQUE (account_id)`
+  fails if any account already has two characters. The only way to make it
+  succeed would be deleting characters, so it fails instead. goose runs it in a
+  transaction, so nothing changes and a person decides what to do.
+
+`GetCharacterByAccount` (`:one`) would return an arbitrary character once there
+can be several, so two queries replace it:
+
+- `ListCharactersByAccount` returns an account's characters ordered by
+  `created_at, id`. `id` is the tiebreaker, so the order is deterministic.
+- `GetCharacterForAccount` takes a character ID **and** an account ID, and
+  finds nothing if the character belongs to someone else. The ownership check
+  is in the `WHERE` clause, so a caller can't forget it. The planned join ticket
+  will use it.
+
 ## Stats updates
 
 The game server reports progress through one query:
@@ -166,7 +198,7 @@ really rejected by the length check.
 | Area | What's checked |
 |---|---|
 | Accounts (`accounts_test.go`) | Case-insensitive lookup. A duplicate username in a different case is rejected by the `lower()` unique index. Length and trimming boundaries, table-driven: empty, only spaces, leading, trailing, 21 characters rejected; 1 and 20 characters accepted |
-| Characters (`characters_test.go`) | One character per account. Duplicate name in a different case (on two accounts, so only the name rule can fail). The same length table. Deleting an account removes the character row, checked by the character's own ID, so `ON DELETE SET NULL` would fail the test |
+| Characters (`characters_test.go`) | Two characters on one account. `GetCharacterForAccount` finds the owner's character, and finds nothing with another account's ID. `ListCharactersByAccount` returns exactly the account's own characters, oldest first. Duplicate name in a different case (on two accounts, so only the name rule can fail). The same length table. Deleting an account removes all of its characters, counted by `account_id` |
 | Level | Thresholds through `ApplyStats`: 1,438 → 9, 1,439 → 10, 18,088,403 → 100, `1<<40` → 100 (cap). The expected values are hard-coded, not recomputed in Go |
 | ApplyStats | Deltas add up, including spending down to exactly 0 gold. An overdraft of 1 gold is rejected and the whole row is unchanged (xp, deaths, `xp_updated_at`). A gold-only push leaves `xp_updated_at` alone; an xp push moves it forward. An unknown ID returns `pgx.ErrNoRows` |
 | Leaderboard (`leaderboard_test.go`) | Order: xp, then earlier `xp_updated_at`, then smaller `id` (Postgres compares UUIDs with `memcmp`, so Go uses `bytes.Compare`). Keyset paging with a page size of 2 over a three-way tie must exactly match one `LeaderboardTop` call, with no gaps and no duplicates |
