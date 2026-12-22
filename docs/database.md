@@ -79,7 +79,7 @@ level int NOT NULL GENERATED ALWAYS AS
 Level is derived from XP. As a separate writable column it could drift out of
 sync with XP. Now Postgres rejects any write to it, and Go code only reads it.
 
-The curve is exponential, like RuneScape's: XP to reach level `L` is
+The curve is exponential: XP to reach level `L` is
 `1000 · (2^((L−1)/7) − 1)`, so the cost doubles every 7 levels. Around 90
 it becomes a soft cap without a separate rule, and 100 is a hard cap
 (`LEAST`):
