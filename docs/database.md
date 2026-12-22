@@ -92,7 +92,7 @@ it becomes a soft cap without a separate rule, and 100 is a hard cap
 | 99    | 16,383,000 |
 | 100   | 18,088,403 |
 
-Level 92 is half of 99, as in RuneScape, and levels 90 to 100 cost about 63%
+Level 92 is half of 99, and levels 90 to 100 cost about 63%
 of all XP.
 
 Details:
