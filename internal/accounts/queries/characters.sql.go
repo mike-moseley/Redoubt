@@ -96,7 +96,7 @@ func (q *Queries) GetCharacterForAccount(ctx context.Context, arg GetCharacterFo
 }
 
 const listCharactersByAccount = `-- name: ListCharactersByAccount :many
-SELECT id, account_id, name, xp, gold, deaths, created_at, xp_updated_at, level FROM characters WHERE account_id = $1 ORDER BY created_at
+SELECT id, account_id, name, xp, gold, deaths, created_at, xp_updated_at, level FROM characters WHERE account_id = $1 ORDER BY created_at, id
 `
 
 func (q *Queries) ListCharactersByAccount(ctx context.Context, accountID uuid.UUID) ([]Character, error) {
