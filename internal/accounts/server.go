@@ -25,6 +25,7 @@ func (s *Server) Routes() http.Handler {
 
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /readyz", s.handleReady)
+	mux.HandleFunc("GET /leaderboard", s.handleLeaderboard)
 
 	mux.HandleFunc("POST /accounts", s.handleSignup)
 	mux.HandleFunc("POST /tokens", s.handleCreateToken)
