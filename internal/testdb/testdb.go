@@ -8,9 +8,13 @@ import (
 	"log"
 	"path/filepath"
 	"runtime"
+	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/mike-moseley/redoubt/internal/accounts/queries"
 	"github.com/pressly/goose/v3"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -69,4 +73,48 @@ func Start(ctx context.Context) (pool *pgxpool.Pool, cleanup func(), err error) 
 			log.Printf("error closing test container: %v", err)
 		}
 	}, nil
+}
+
+func CreateAccount(t *testing.T, pool *pgxpool.Pool, username string) uuid.UUID {
+	t.Helper()
+	ctx := t.Context()
+	q := queries.New(pool)
+	row, err := q.CreateAccount(ctx, queries.CreateAccountParams{
+		Username:     username,
+		PasswordHash: "ver1table-smorg4sb0rd",
+	})
+	if err != nil {
+		t.Fatalf("Error creating account: %v", err)
+	}
+
+	return row.ID
+}
+
+func CreateCharacterWithXP(t *testing.T, pool *pgxpool.Pool, accountID uuid.UUID, name string, xp int64) queries.Character {
+	t.Helper()
+	ctx := t.Context()
+	q := queries.New(pool)
+	character, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{
+		AccountID: accountID,
+		Name:      name,
+	})
+	if err != nil {
+		t.Fatalf("Error creating character %q: %v", name, err)
+	}
+
+	_, err = q.ApplyStats(ctx, queries.ApplyStatsParams{
+		XpDelta:     xp,
+		GoldDelta:   0,
+		DeathsDelta: 0,
+		CharacterID: character.ID,
+	})
+	if err != nil {
+		t.Fatalf("Error applying stats for %q: %v", name, err)
+	}
+	updatedCharacter, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: character.ID, AccountID: character.AccountID})
+	if err != nil {
+		t.Fatalf("Error getting character %q: %v", name, err)
+	}
+
+	return updatedCharacter
 }

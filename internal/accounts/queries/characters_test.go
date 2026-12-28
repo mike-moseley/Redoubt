@@ -10,12 +10,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/mike-moseley/redoubt/internal/accounts/queries"
+	"github.com/mike-moseley/redoubt/internal/testdb"
 )
 
 func TestMultipleCharactersPerAccount(t *testing.T) {
 	reset(t)
 	q := queries.New(pool)
-	id := createAccount(t, "mike")
+	id := testdb.CreateAccount(t, pool, "mike")
 	char1, err := q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: id, Name: "hero"})
 	if err != nil {
 		t.Fatalf("Error creating character: %v", err)
@@ -35,8 +36,8 @@ func TestMultipleCharactersPerAccount(t *testing.T) {
 func TestCharacterNameUnique(t *testing.T) {
 	reset(t)
 	q := queries.New(pool)
-	mike := createAccount(t, "mike")
-	dave := createAccount(t, "dave")
+	mike := testdb.CreateAccount(t, pool, "mike")
+	dave := testdb.CreateAccount(t, pool, "dave")
 	_, err := q.CreateCharacter(t.Context(), queries.CreateCharacterParams{AccountID: mike, Name: "hero"})
 	if err != nil {
 		t.Fatalf("Error creating character: %v", err)
@@ -51,7 +52,7 @@ func TestCreateCharacterNameLength(t *testing.T) {
 			reset(t)
 			ctx := t.Context()
 			q := queries.New(pool)
-			id := createAccount(t, "mike")
+			id := testdb.CreateAccount(t, pool, "mike")
 
 			_, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: tc.input})
 			if !tc.ok {
@@ -69,8 +70,8 @@ func TestCharacterOwnership(t *testing.T) {
 	reset(t)
 	ctx := t.Context()
 	q := queries.New(pool)
-	mike := createAccount(t, "mike")
-	dave := createAccount(t, "dave")
+	mike := testdb.CreateAccount(t, pool, "mike")
+	dave := testdb.CreateAccount(t, pool, "dave")
 	character, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: mike, Name: "taargus"})
 	if err != nil {
 		t.Fatalf("Error creating character: %v", err)
@@ -95,8 +96,8 @@ func TestListCharactersByAccount(t *testing.T) {
 	reset(t)
 	ctx := t.Context()
 	q := queries.New(pool)
-	act1 := createAccount(t, "alice")
-	act2 := createAccount(t, "bob")
+	act1 := testdb.CreateAccount(t, pool, "alice")
+	act2 := testdb.CreateAccount(t, pool, "bob")
 	char1act1, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{
 		AccountID: act1,
 		Name:      "derg",
@@ -140,7 +141,7 @@ func TestAccountDeleteCascades(t *testing.T) {
 	reset(t)
 	ctx := t.Context()
 	q := queries.New(pool)
-	id := createAccount(t, "mike")
+	id := testdb.CreateAccount(t, pool, "mike")
 	_, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero"})
 	if err != nil {
 		t.Fatalf("Error creating character: %v", err)
@@ -182,7 +183,7 @@ func TestLevelThresholds(t *testing.T) {
 			reset(t)
 			ctx := t.Context()
 			q := queries.New(pool)
-			id := createAccount(t, "mike")
+			id := testdb.CreateAccount(t, pool, "mike")
 
 			ch, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero"})
 			if err != nil {
@@ -212,7 +213,7 @@ func TestApplyStatsAddsDeltas(t *testing.T) {
 	reset(t)
 	ctx := t.Context()
 	q := queries.New(pool)
-	id := createAccount(t, "mike")
+	id := testdb.CreateAccount(t, pool, "mike")
 
 	const (
 		wantXp     = 101
@@ -259,7 +260,7 @@ func TestApplyStatsGoldOverdraft(t *testing.T) {
 	reset(t)
 	ctx := t.Context()
 	q := queries.New(pool)
-	id := createAccount(t, "mike")
+	id := testdb.CreateAccount(t, pool, "mike")
 
 	ch, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero"})
 	if err != nil {
@@ -303,7 +304,7 @@ func TestApplyStatsXpUpdatedAt(t *testing.T) {
 	reset(t)
 	ctx := t.Context()
 	q := queries.New(pool)
-	id := createAccount(t, "mike")
+	id := testdb.CreateAccount(t, pool, "mike")
 
 	ch, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{AccountID: id, Name: "hero"})
 	if err != nil {
