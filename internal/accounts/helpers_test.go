@@ -49,7 +49,8 @@ type testLeaderboardEntry struct {
 }
 
 type testLeaderboardResp struct {
-	Entries []testLeaderboardEntry `json:"entries"`
+	Entries    []testLeaderboardEntry `json:"entries"`
+	NextCursor string                 `json:"next_cursor"`
 }
 
 func newServer(t *testing.T) http.Handler {

@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/mike-moseley/redoubt/internal/accounts/queries"
@@ -117,4 +116,25 @@ func CreateCharacterWithXP(t *testing.T, pool *pgxpool.Pool, accountID uuid.UUID
 	}
 
 	return updatedCharacter
+}
+
+func PopulateAccounts(t *testing.T, pool *pgxpool.Pool, numAccts int) []uuid.UUID {
+	t.Helper()
+	accounts := make([]uuid.UUID, 0, numAccts)
+	for i := range numAccts {
+		account := CreateAccount(t, pool, fmt.Sprintf("acct-%d", i))
+		accounts = append(accounts, account)
+	}
+	return accounts
+}
+
+func PopulateCharactersWithXP(t *testing.T, pool *pgxpool.Pool, accounts []uuid.UUID, xp int64, numChars int, namePrefix string) []queries.Character {
+	t.Helper()
+	characters := make([]queries.Character, 0, numChars)
+	for i := range numChars {
+		account := accounts[i%len(accounts)]
+		character := CreateCharacterWithXP(t, pool, account, fmt.Sprintf("%s-char-%d", namePrefix, i), xp)
+		characters = append(characters, character)
+	}
+	return characters
 }
