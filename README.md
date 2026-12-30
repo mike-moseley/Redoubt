@@ -96,7 +96,7 @@ Domain packages (`world`, and later `entity`, `combat`, `city`) import `core` on
 
 ## Accounts Service
 
-`cmd/accounts` is a separate HTTP service, backed by Postgres, that handles signup and login and issues JWTs. Splitting it out keeps HTTP and password handling away from the game loop. To join the game, a client will exchange its login token for a short-lived join ticket naming one of its characters. The game server will verify that ticket locally with a shared package, so it won't need the accounts database or a call to the accounts service when a player connects. That hookup, characters, and the leaderboard endpoint are still to come.
+`cmd/accounts` is a separate HTTP service, backed by Postgres, that handles signup and login, issues JWTs, and serves a paged leaderboard. Splitting it out keeps HTTP and password handling away from the game loop. To join the game, a client will exchange its login token for a short-lived join ticket naming one of its characters. The game server will verify that ticket locally with a shared package, so it won't need the accounts database or a call to the accounts service when a player connects. That hookup and creating characters are still to come.
 
 The handlers are tested through the real router against a real Postgres container. See [docs/api.md](docs/api.md) for the endpoints and how to run it.
 

@@ -185,7 +185,8 @@ go test ./internal/accounts/queries -v   # needs a running Docker daemon
 **Harness** (`internal/testdb`). `testdb.Start` starts a container, applies
 the goose migrations, and returns a `pgxpool`. Each package that needs Postgres
 calls it once from `TestMain` and shares the pool between its tests; the
-[HTTP handler tests](api.md#testing) use it too. Every test
+[HTTP handler tests](api.md#testing) use it too. The package also has the
+helpers both sets of tests use to create accounts and characters. Every test
 starts with `reset(t)` (`TRUNCATE accounts CASCADE`), so the tests don't
 depend on each other. They don't call `t.Parallel()`, because they share one
 database. Failures that should be rejected are checked by SQLSTATE code
@@ -256,9 +257,10 @@ every row on every request. The fix is to stop sorting altogether.
 
 - **00006: remove `rank` from the view.** The view now returns plain rows,
   including `characters.id`, so callers can order on the full key. Rank is
-  just a row's position in the ordered result, so the application computes it
-  (`offset + i + 1`). That works the same on every keyset page, where a
-  `ROW_NUMBER()` in the query would restart at 1.
+  just a row's position in the ordered result, so the API leaves it out and a
+  client can count entries from the first page. A keyset page doesn't know how
+  many rows come before it, and a `ROW_NUMBER()` in the query would restart at
+  1 on every page.
 - **00007: add an index in leaderboard order.**
   ```sql
   CREATE INDEX characters_leaderboard_idx
@@ -338,25 +340,31 @@ goose up
 #   FROM leaderboard ORDER BY xp DESC, xp_updated_at, id LIMIT 20;
 ```
 
+## Keyset pagination
+
+Later leaderboard pages continue from the last row's `(xp, xp_updated_at, id)`
+rather than use `OFFSET`, which reads and discards every earlier row. Because
+the sort directions are mixed, a row comparison like
+`(xp, xp_updated_at, id) < (...)` doesn't match the order. The condition has to
+be spelled out, and it needs a leading `xp <= $1` so the index scan can *start*
+at the cursor instead of filtering from the top:
+
+```sql
+WHERE xp <= $1
+  AND (xp < $1 OR xp_updated_at > $2 OR (xp_updated_at = $2 AND id > $3))
+```
+
+Measured on the page starting at row 19,001: `OFFSET` touched ~96k buffers.
+The `OR` chain without the `xp <= $1` bound used the index, but it still
+read and discarded 19,001 rows (~19k buffers). With the bound, the plan
+shows `Index Cond: (xp <= ...)`, removes 2 rows, and touches 108 buffers.
+
+This is the `LeaderboardAfter` sqlc query; `LeaderboardTop` serves the first
+page. [`GET /leaderboard`](api.md#get-leaderboard) calls both and passes the
+three values between requests as an opaque cursor.
+
 ## Not done yet
 
-- **Keyset pagination.** Later pages should continue from the last row's
-  `(xp, xp_updated_at, id)` rather than use `OFFSET`, which reads and discards
-  every earlier row. Because the sort directions are mixed, a row comparison
-  like `(xp, xp_updated_at, id) < (...)` doesn't match the order. The
-  condition has to be spelled out, and it needs a leading `xp <= $1` so the
-  index scan can *start* at the cursor instead of filtering from the top:
-  ```sql
-  WHERE xp <= $1
-    AND (xp < $1 OR xp_updated_at > $2 OR (xp_updated_at = $2 AND id > $3))
-  ```
-  Measured on the page starting at row 19,001: `OFFSET` touched ~96k buffers.
-  The `OR` chain without the `xp <= $1` bound used the index, but it still
-  read and discarded 19,001 rows (~19k buffers). With the bound, the plan
-  shows `Index Cond: (xp <= ...)`, removes 2 rows, and touches 108 buffers.
-  This is the `LeaderboardAfter` sqlc query (`LeaderboardTop` serves the
-  first page), covered by `TestLeaderboardPaging`. What's missing is the
-  `GET /leaderboard` handler that calls it.
 - **`CREATE INDEX CONCURRENTLY`.** On a live table the index would be built
   concurrently, so writes aren't blocked while it builds. That can't run inside
   a transaction, so it needs `-- +goose NO TRANSACTION`. It isn't needed at
