@@ -7,36 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mike-moseley/redoubt/internal/accounts/queries"
+	"github.com/mike-moseley/redoubt/internal/testdb"
 )
-
-func createCharacterWithXP(t *testing.T, accountID uuid.UUID, name string, xp int64) queries.Character {
-	t.Helper()
-	ctx := t.Context()
-	q := queries.New(pool)
-	character, err := q.CreateCharacter(ctx, queries.CreateCharacterParams{
-		AccountID: accountID,
-		Name:      name,
-	})
-	if err != nil {
-		t.Fatalf("Error creating character %q: %v", name, err)
-	}
-
-	_, err = q.ApplyStats(ctx, queries.ApplyStatsParams{
-		XpDelta:     xp,
-		GoldDelta:   0,
-		DeathsDelta: 0,
-		CharacterID: character.ID,
-	})
-	if err != nil {
-		t.Fatalf("Error applying stats for %q: %v", name, err)
-	}
-	updatedCharacter, err := q.GetCharacterForAccount(ctx, queries.GetCharacterForAccountParams{ID: character.ID, AccountID: character.AccountID})
-	if err != nil {
-		t.Fatalf("Error getting character %q: %v", name, err)
-	}
-
-	return updatedCharacter
-}
 
 func TestLeaderboardOrdering(t *testing.T) {
 	const numChars = 5
@@ -44,17 +16,17 @@ func TestLeaderboardOrdering(t *testing.T) {
 	reset(t)
 	ctx := t.Context()
 	q := queries.New(pool)
-	mike := createAccount(t, "mike")
-	nick := createAccount(t, "nick")
-	olivia := createAccount(t, "olivia")
-	patrick := createAccount(t, "patrick")
-	quillie := createAccount(t, "quillie")
+	mike := testdb.CreateAccount(t, pool, "mike")
+	nick := testdb.CreateAccount(t, pool, "nick")
+	olivia := testdb.CreateAccount(t, pool, "olivia")
+	patrick := testdb.CreateAccount(t, pool, "patrick")
+	quillie := testdb.CreateAccount(t, pool, "quillie")
 
-	mikeChar := createCharacterWithXP(t, mike, "mike", 500)
-	nickChar := createCharacterWithXP(t, nick, "nick", 400)
-	oliviaChar := createCharacterWithXP(t, olivia, "olivia", 400)
-	patrickChar := createCharacterWithXP(t, patrick, "patrick", 300)
-	quillieChar := createCharacterWithXP(t, quillie, "quillie", 300)
+	mikeChar := testdb.CreateCharacterWithXP(t, pool, mike, "mike", 500)
+	nickChar := testdb.CreateCharacterWithXP(t, pool, nick, "nick", 400)
+	oliviaChar := testdb.CreateCharacterWithXP(t, pool, olivia, "olivia", 400)
+	patrickChar := testdb.CreateCharacterWithXP(t, pool, patrick, "patrick", 300)
+	quillieChar := testdb.CreateCharacterWithXP(t, pool, quillie, "quillie", 300)
 
 	baseTime := time.Date(2020, time.April, 1, 1, 0, 0, 0, time.UTC)
 	_, err := pool.Exec(ctx, "UPDATE characters SET xp_updated_at = $1 WHERE id = $2", baseTime, nickChar.ID)
@@ -113,26 +85,26 @@ func TestLeaderboardPaging(t *testing.T) {
 	ctx := t.Context()
 	q := queries.New(pool)
 
-	acct1 := createAccount(t, "acct1")
-	acct2 := createAccount(t, "acct2")
-	acct3 := createAccount(t, "acct3")
-	acct4 := createAccount(t, "acct4")
-	acct5 := createAccount(t, "acct5")
-	acct6 := createAccount(t, "acct6")
-	acct7 := createAccount(t, "acct7")
+	acct1 := testdb.CreateAccount(t, pool, "acct1")
+	acct2 := testdb.CreateAccount(t, pool, "acct2")
+	acct3 := testdb.CreateAccount(t, pool, "acct3")
+	acct4 := testdb.CreateAccount(t, pool, "acct4")
+	acct5 := testdb.CreateAccount(t, pool, "acct5")
+	acct6 := testdb.CreateAccount(t, pool, "acct6")
+	acct7 := testdb.CreateAccount(t, pool, "acct7")
 
-	_ = createCharacterWithXP(t, acct1, "char1", 100)
-	_ = createCharacterWithXP(t, acct2, "char2", 200)
+	_ = testdb.CreateCharacterWithXP(t, pool, acct1, "char1", 100)
+	_ = testdb.CreateCharacterWithXP(t, pool, acct2, "char2", 200)
 
 	// Three identical characters that are larger than our
 	// page size, boundary has to fall within a page.
 	// Ensures correct behavior over the leaderboard index
-	char3 := createCharacterWithXP(t, acct3, "char3", 300)
-	char4 := createCharacterWithXP(t, acct4, "char4", 300)
-	char5 := createCharacterWithXP(t, acct5, "char5", 300)
+	char3 := testdb.CreateCharacterWithXP(t, pool, acct3, "char3", 300)
+	char4 := testdb.CreateCharacterWithXP(t, pool, acct4, "char4", 300)
+	char5 := testdb.CreateCharacterWithXP(t, pool, acct5, "char5", 300)
 
-	_ = createCharacterWithXP(t, acct6, "char6", 600)
-	_ = createCharacterWithXP(t, acct7, "char7", 700)
+	_ = testdb.CreateCharacterWithXP(t, pool, acct6, "char6", 600)
+	_ = testdb.CreateCharacterWithXP(t, pool, acct7, "char7", 700)
 
 	baseTime := time.Date(2020, time.April, 1, 1, 0, 0, 0, time.UTC)
 	tag, err := pool.Exec(ctx, "UPDATE characters SET xp_updated_at = $1 WHERE id = ANY($2)", baseTime, []uuid.UUID{char3.ID, char4.ID, char5.ID})

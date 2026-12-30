@@ -4,8 +4,9 @@
 accounts, checks passwords, and issues the JWTs that identify players. Its data
 lives in Postgres: see [database.md](database.md).
 
-**Status.** Signup, login and the health checks are implemented. Characters,
-the leaderboard endpoint, and the game server's auth check are not built yet.
+**Status.** Signup, login, the leaderboard and the health checks are
+implemented. Creating characters and the game server's auth check are not built
+yet.
 
 ## Running it
 
@@ -100,6 +101,51 @@ one character, after this service checks that the account owns it. The game
 server will verify the ticket locally with the same package and `JWT_SECRET`,
 so it needs neither the accounts database nor a call back to this service.
 
+## `GET /leaderboard`
+
+Lists characters by XP, highest first, 20 per page. On an XP tie, whoever
+reached it first ranks higher. No token is needed.
+
+```sh
+curl localhost:8080/leaderboard
+curl "localhost:8080/leaderboard?cursor=$NEXT_CURSOR"
+```
+
+**200 OK** (entries shortened to one)
+
+```json
+{
+  "entries": [
+    { "username": "brian", "name": "Borin", "level": 49, "xp": 126000 }
+  ],
+  "next_cursor": "eyJ4cCI6MTA3MDAwLCJ4cF91cGRhdGVkX2F0Ijoi..."
+}
+```
+
+- `entries` is `[]` when there are no characters, never `null`.
+- `next_cursor` is present only when there is another page. Pass it back
+  unchanged as `cursor` to get that page. Without `cursor`, or with an empty
+  one, the response is the first page.
+- There is no rank field. An entry's rank is its position in the list, counted
+  from the first page.
+
+| Status | `error` | When |
+|---|---|---|
+| 400 Bad Request | `invalid cursor` | The cursor isn't base64, doesn't contain JSON, or has no character ID or timestamp |
+
+**How the cursor works.** It is URL-safe base64 over JSON holding the last
+entry's `xp`, `xp_updated_at` and `id`, the three columns that define the
+order. Clients should treat it as opaque. It isn't signed: a forged cursor only
+starts the public list somewhere else. The query behind it is described in
+[database.md](database.md#keyset-pagination).
+
+The handler asks for 21 rows and returns 20. The extra row shows that another
+page exists without a separate `COUNT(*)`, and without sending a cursor to an
+empty page when the last page is exactly full.
+
+Pages are read at different times, so a character whose XP changes between two
+requests can show up twice or be missed.
+
 ## Health checks
 
 | Route | Meaning |
@@ -125,12 +171,13 @@ making a supervisor restart a healthy process.
 go test ./internal/accounts -v   # needs a running Docker daemon
 ```
 
-The account and token tests send requests through the real router to a real
-`postgres:18` container, using the harness described in
+The account, token and leaderboard tests send requests through the real router
+to a real `postgres:18` container, using the harness described in
 [database.md](database.md#testing).
 
 | Area | What's checked |
 |---|---|
 | Signup | Response fields. Duplicate usernames, exact and in a different case. Bad bodies, password lengths 7 and 73, and username rules (including null, newline and zero-width characters), each matched by status code **and** message, so a case can't pass because a different check rejected it |
 | Login | Round trip: the returned token verifies, names the right account, and expires at `expires_at`. Wrong password, unknown user and a null in the username give the same 401 Unauthorized. Bad bodies |
+| Leaderboard | Empty list is `[]`. Fields and order across two accounts. Following `next_cursor` through 45 characters returns each exactly once in 3 pages, with a group tied on XP and timestamp across the first page boundary. Exactly 20 characters gives no `next_cursor`. Bad cursors: not base64, not JSON, `{}`, and one with only `xp` |
 | Health | `/readyz` with the database up and down, using a stub in place of the connection pool |

@@ -8,11 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/mike-moseley/redoubt/internal/accounts/queries"
 	"github.com/mike-moseley/redoubt/internal/testdb"
 )
 
@@ -54,21 +52,6 @@ func reset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Error resetting db for tests: %v", err)
 	}
-}
-
-func createAccount(t *testing.T, username string) uuid.UUID {
-	t.Helper()
-	ctx := t.Context()
-	q := queries.New(pool)
-	row, err := q.CreateAccount(ctx, queries.CreateAccountParams{
-		Username:     username,
-		PasswordHash: "ver1table-smorg4sb0rd",
-	})
-	if err != nil {
-		t.Fatalf("Error creating account: %v", err)
-	}
-
-	return row.ID
 }
 
 func expectPgError(t *testing.T, err error, code string, constraint string) {

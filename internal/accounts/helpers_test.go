@@ -41,6 +41,18 @@ type testErr struct {
 	Error string `json:"error"`
 }
 
+type testLeaderboardEntry struct {
+	Username string `json:"username"`
+	Name     string `json:"name"`
+	Level    int    `json:"level"`
+	Xp       int    `json:"xp"`
+}
+
+type testLeaderboardResp struct {
+	Entries    []testLeaderboardEntry `json:"entries"`
+	NextCursor string                 `json:"next_cursor"`
+}
+
 func newServer(t *testing.T) http.Handler {
 	t.Helper()
 
