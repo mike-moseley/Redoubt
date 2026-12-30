@@ -1,4 +1,4 @@
-package authtoken
+package authtoken_test
 
 import (
 	"errors"
@@ -8,26 +8,49 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/mike-moseley/redoubt/internal/authtoken"
 )
+
+func TestWrongAudience(t *testing.T) {
+	t.Setenv("JWT_SECRET", "test-secret")
+	token := signWithAudience(t, "redoubt-users")
+	_, err := authtoken.Verify(token)
+	if !errors.Is(err, jwt.ErrTokenInvalidAudience) {
+		t.Errorf("Verify error: have '%v', want '%v'", err, jwt.ErrTokenInvalidAudience)
+	}
+}
+
+func TestNoAudience(t *testing.T) {
+	t.Setenv("JWT_SECRET", "test-secret")
+	token := signWithAudience(t)
+	_, err := authtoken.Verify(token)
+	if !errors.Is(err, jwt.ErrTokenRequiredClaimMissing) {
+		t.Errorf("Verify error: have '%v', want '%v'", err, jwt.ErrTokenRequiredClaimMissing)
+	}
+}
 
 func TestRoundTrip(t *testing.T) {
 	t.Setenv("JWT_SECRET", "test-secret")
-	token, _, err := Issue(uuid.New(), "mike", 10*time.Minute)
+	accountID := uuid.New()
+	token, _, err := authtoken.Issue(accountID, "mike", 10*time.Minute)
 	if err != nil {
 		t.Fatalf("Issue failed: %v", err)
 	}
-	claims, err := Verify(token)
+	claims, err := authtoken.Verify(token)
 	if err != nil {
 		t.Fatalf("Verify failed: %v", err)
 	}
 	if claims.Username != "mike" {
 		t.Errorf("username = %q, wanted %q", claims.Username, "mike")
 	}
+	if claims.AccountID != accountID {
+		t.Errorf("account ID mismatch: have %v, want %v", claims.AccountID, accountID)
+	}
 }
 
 func TestTamper(t *testing.T) {
 	t.Setenv("JWT_SECRET", "test-secret-tamper")
-	token, _, err := Issue(uuid.New(), "doink", 10*time.Minute)
+	token, _, err := authtoken.Issue(uuid.New(), "doink", 10*time.Minute)
 	if err != nil {
 		t.Fatalf("Issue failed: %v", err)
 	}
@@ -41,7 +64,7 @@ func TestTamper(t *testing.T) {
 	parts[2] = string(b)
 	tampered := strings.Join(parts, ".")
 
-	_, err = Verify(tampered)
+	_, err = authtoken.Verify(tampered)
 	if !errors.Is(err, jwt.ErrSignatureInvalid) {
 		t.Fatalf("Expected error `jwt.ErrSignatureInvalid`, got `%v`", err)
 	}
@@ -52,11 +75,11 @@ func TestTamper(t *testing.T) {
 
 func TestExpired(t *testing.T) {
 	t.Setenv("JWT_SECRET", "test-secret-time")
-	token, _, err := Issue(uuid.New(), "zoink", -1*time.Minute)
+	token, _, err := authtoken.Issue(uuid.New(), "zoink", -1*time.Minute)
 	if err != nil {
 		t.Fatalf("Issue failed: %v", err)
 	}
-	_, err = Verify(token)
+	_, err = authtoken.Verify(token)
 	if !errors.Is(err, jwt.ErrTokenExpired) {
 		t.Fatalf("Expected error `jwt.ErrTokenExpired`, got `%v`", err)
 	}
