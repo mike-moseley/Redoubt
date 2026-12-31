@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const jwtAudience = "redoubt-accounts"
+const loginAudience = "redoubt-accounts"
 
 type Claims struct {
 	AccountID uuid.UUID `json:"account_id"`
@@ -31,7 +31,7 @@ func Issue(accountID uuid.UUID, username string, ttl time.Duration) (string, tim
 		Username:  username,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl)),
-			Audience:  jwt.ClaimStrings{jwtAudience},
+			Audience:  jwt.ClaimStrings{loginAudience},
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
@@ -54,7 +54,7 @@ func Verify(token string) (Claims, error) {
 			return secret(), nil
 		},
 		jwt.WithExpirationRequired(),
-		jwt.WithAudience(jwtAudience),
+		jwt.WithAudience(loginAudience),
 	)
 	if err != nil {
 		return Claims{}, err
